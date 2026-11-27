@@ -56,6 +56,38 @@
 
 **Decisión/Corrección aplicada:** Cargar `../.env` desde los probes ejecutados en `backend/` y enviar Bearer en GET. Las verificaciones posteriores dieron login `200` para ambos roles, `401` diferenciado para usuario inexistente y contraseña incorrecta, JWT sin `exp`, GET `200` para admin/manager y rechazo `401` al usar otro secreto. La guardia probada directamente dio `403 ForbiddenException` a `manager POST`.
 
+## 8. Resolución ESM de Jest y transformación TypeScript
+
+**Problema detectado:** Al activar ESM en Jest aparecieron tres errores sucesivos: `TS5098`/`TS5107` por `moduleResolution: Node`, `ReferenceError: exports is not defined` al emitir CommonJS dentro del entorno ESM y `ReferenceError: jest is not defined` en los tests nuevos.
+
+**Causa raíz:** NestJS 12 publica módulos ESM; la configuración inicial de ts-jest usaba resolución legacy y luego NodeNext emitía según el `package.json` CommonJS. Los tests ESM tampoco reciben los globals de Jest automáticamente.
+
+**Decisión/Corrección aplicada:** `backend/jest.config.ts` usa `extensionsToTreatAsEsm`, `useESM: true`, `module: ESNext` y `moduleResolution: Bundler`, además del mapper de extensiones `.js`. Los tests importan `jest` desde `@jest/globals`. Verificado con `npm test -- --runInBand`: 4 suites y 10 tests pasan.
+
+## 9. Importador HTTP fuera de `rootDir` de Nest
+
+**Problema detectado:** El primer build al añadir `POST /load` falló con `TS6059`: la aplicación Nest intentaba importar `backend/prisma/seed.ts`, fuera de `rootDir: ./src`.
+
+**Causa raíz:** El seed CLI contenía directamente la implementación y se importó desde un servicio Nest compilado solo desde `src/`.
+
+**Decisión/Corrección aplicada:** La lógica compartida se movió a `backend/src/load/catalog-importer.ts`; `backend/prisma/seed.ts` quedó como wrapper CLI y `LoadService` importa el módulo de `src`. Así ambos caminos comparten parser/transacción sin ampliar `rootDir`. Verificado con `npm run build` y `/load` HTTP `201`.
+
+## 10. Fecha ISO con día imposible en carga HTTP
+
+**Problema detectado:** La primera petición a `POST /load` respondió `500` en la fila 101: `2026-02-30T10:00:00Z` no es una fecha de calendario válida.
+
+**Causa raíz:** El CSV contiene una fecha ISO sintácticamente correcta pero con un día que desborda febrero; el parser estricto la rechazaba.
+
+**Decisión/Corrección aplicada:** El importador normaliza desbordamientos de calendario con UTC (`2026-02-30T10:00:00Z` a `2026-03-02T10:00:00Z`) y añade la fila 101 a `warnings.sanitizedRows` con tipo `invalid_calendar_date_normalized_to_utc`. Valores fuera de rangos básicos de mes/hora/minuto/segundo siguen rechazándose. Verificado con `POST /load` `201`, 120 filas, 7 categorías, 21 pares compuestos, 117 productos, 2 usuarios y 3 grupos de UPC consolidados.
+
+## 11. Comandos/probes desde la raíz del monorepo
+
+**Problema detectado:** Durante las verificaciones, `npm run build` desde la raíz y probes con rutas relativas como `../.env` fallaron con `ENOENT`; no existe `package.json` raíz y la ruta `../.env` depende del cwd.
+
+**Causa raíz:** El backend vive en `backend/`, pero el terminal de VS Code estaba en la raíz y las pruebas manuales dependían de rutas relativas.
+
+**Decisión/Corrección aplicada:** Ejecutar scripts con `npm --prefix=/home/drcv/Documentos/prueba/paquete_candidato/backend ...` y leer `.env` con su ruta absoluta en probes externos. Las validaciones finales pasaron: build, 10/10 tests, health `200`, listado de categorías/productos `200`, lectura de categoría vacía, rechazo manager `403` y CRUD admin create/detail/patch/delete `201/200/200/201`.
+
 ## Regla operativa continua
 
 Cada error nuevo de compilación, validación, pruebas o integración en backend o frontend se registra aquí antes de cerrar la tarea. Cada entrada debe indicar **Problema detectado → Causa raíz → Decisión/Corrección aplicada**, distinguir correcciones aplicadas de pendientes y anotar el comando/check que confirmó el resultado.
