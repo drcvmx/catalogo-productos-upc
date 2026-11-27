@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  manager
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  username  String   @unique @db.VarChar(255)
+  password  String   @db.VarChar(255)
+  role      Role     @default(manager)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("users")
+}
+
+model Category {
+  categoryCode  String        @id @map("category_code") @db.VarChar(32)
+  subCategories SubCategory[]
+
+  @@map("categories")
+}
+
+model SubCategory {
+  categoryCode    String      @map("category_code") @db.VarChar(32)
+  subCategoryCode String      @map("sub_category_code") @db.VarChar(32)
+  category        Category    @relation(fields: [categoryCode], references: [categoryCode], onDelete: Restrict, onUpdate: Cascade)
+  products        Product[]
+
+  @@id([categoryCode, subCategoryCode])
+  @@map("sub_categories")
+}
+
+model Product {
+  id              String      @id @default(uuid()) @db.Uuid
+  upcCode         BigInt      @unique @map("upc_code")
+  upcDescription  String      @map("upc_description") @db.Text
+  categoryCode    String      @map("category_code") @db.VarChar(32)
+  subCategoryCode String      @map("sub_category_code") @db.VarChar(32)
+  dateAdded       DateTime    @map("date_added") @db.Timestamptz(3)
+  updatedDate     DateTime    @map("updated_date") @db.Timestamptz(3)
+  addedBy         String      @map("added_by") @db.VarChar(255)
+  modifiedBy      String      @map("modified_by") @db.VarChar(255)
+  subCategory     SubCategory @relation(fields: [categoryCode, subCategoryCode], references: [categoryCode, subCategoryCode], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([categoryCode, subCategoryCode])
+  @@map("products")
+}
