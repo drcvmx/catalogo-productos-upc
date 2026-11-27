@@ -7,15 +7,40 @@ La prueba técnica completa, historias de usuario y criterios de evaluación est
 - Docker Engine con el plugin Docker Compose.
 - Node.js 22 o superior y npm 10 o superior para ejecutar el backend fuera de Docker.
 
+### Windows y Docker Desktop
+
+En PowerShell, copia los archivos de entorno solo si todavía no existen:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+if (-not (Test-Path frontend/.env.local)) { Copy-Item frontend/.env.example frontend/.env.local }
+```
+
+Para probar la API desde PowerShell, usa `curl.exe` (en lugar del alias `curl`):
+
+```powershell
+curl.exe http://localhost:3000/health
+```
+
+Si Docker Desktop informa que **Virtual Machine Platform is not enabled**, abre PowerShell como Administrador, ejecuta el comando siguiente y reinicia Windows:
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -NoRestart
+```
+
+Si informa que **WSL is not installed**, abre PowerShell como Administrador, ejecuta `wsl --install` y reinicia el equipo antes de volver a ejecutar `docker compose`.
+
 ## Ejecutar todo con Docker
 
 Desde la raíz del repositorio:
 
 ```bash
-cp -n .env.example .env
 docker compose up -d --build
 docker compose ps
 ```
+
+En PowerShell, crea `.env` primero con el comando de copia de la sección Windows.
+En Bash (Linux/macOS), usa `cp -n .env.example .env`.
 
 Compose inicia PostgreSQL en `localhost:5432` y el backend en `http://localhost:3000`. El backend espera a que PostgreSQL esté saludable, aplica las migraciones Prisma pendientes al arrancar y expone `/health`; Compose marca el servicio como saludable cuando esa ruta confirma la conexión a la base.
 
@@ -25,6 +50,8 @@ Comprobar el backend y PostgreSQL:
 curl http://localhost:3000/health
 docker compose exec db pg_isready -U prueba -d productos_upc
 ```
+
+En PowerShell, usa `curl.exe http://localhost:3000/health`.
 
 Respuesta esperada de la API:
 
@@ -63,6 +90,8 @@ O bien, con la API disponible:
 curl -X POST http://localhost:3000/load
 ```
 
+En PowerShell, usa `curl.exe -X POST http://localhost:3000/load`.
+
 ## Pruebas
 
 ```bash
@@ -74,9 +103,8 @@ npm --prefix backend run build
 
 Configura las variables locales (el secreto debe coincidir con `NEXT_PUBLIC_JWT_SECRET` del entorno compartido):
 
-```bash
-cp -n frontend/.env.example frontend/.env.local
-```
+En PowerShell, crea `frontend/.env.local` con el comando de copia de la sección Windows.
+En Bash (Linux/macOS), usa `cp -n frontend/.env.example frontend/.env.local`.
 
 Edita `frontend/.env.local` y reemplaza el valor de `NEXT_PUBLIC_JWT_SECRET` por el secreto compartido. Luego inicia Next.js en el puerto `3001`:
 
