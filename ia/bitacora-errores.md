@@ -22,7 +22,7 @@
 
 **Causa raíz:** El saneamiento de longitud hace coincidir dos registros de origen que tenían valores UPC textualmente distintos.
 
-**Decisión/Corrección aplicada:** La primera versión del seed detenía el lote antes de iniciar la transacción para evitar una consolidación no autorizada. Tras aprobar el Product Owner Last-Write-Wins, se quitó ese bloqueo: ambos registros se agrupan bajo `010433218194`, gana la última fila válida (fila 32) y se conservan las dos filas originales en `warnings.consolidatedDuplicateUpcs`. La fila 32 también permanece detallada en `warnings.sanitizedRows`.
+**Decisión/Corrección aplicada:** La primera versión del seed detenía el lote antes de iniciar la transacción para evitar una consolidación no autorizada. Tras aprobar el Product Owner Last-Write-Wins, se quitó ese bloqueo: ambos registros se agrupan bajo `010433218194`, gana la última fila válida (fila 32) y se conservan las dos filas originales en `warnings.sanitizedRows`. La fila 32 también permanece detallada en `warnings.sanitizedRows`.
 
 ## 4. Conteos reales del catálogo
 
@@ -38,7 +38,7 @@
 
 **Causa raíz:** La configuración actual de Jest intenta resolver como CommonJS un paquete ESM de NestJS 12 en el entorno Node 22 del proyecto.
 
-**Decisión/Corrección aplicada:** Pendiente. No se alteró la configuración de pruebas durante la implementación de Prisma/importador. Resolver al añadir las pruebas de los módulos del backend, configurando Jest/ts-jest para ESM o adoptando una estrategia de ejecución compatible, y registrar aquí el resultado.
+**Decisión/Corrección aplicada:** Se resolvió en el ajuste ESM de la entrada #8. `backend/jest.config.ts` quedó compatible con Jest/ts-jest y los tests importan `jest` desde `@jest/globals`; el resultado quedó documentado y verificado en la entrada #8.
 
 ## 6. Arranque de Auth con `npm run start:dev`
 
@@ -95,6 +95,30 @@
 **Causa raíz:** La configuración Docker se había limitado a la base de datos; la API se ejecutaba manualmente en el host, por lo que un check a `/health` no podía asociarse coherentemente a ningún contenedor.
 
 **Decisión/Corrección aplicada:** Se conservó `pg_isready` para el servicio `db`, se añadió el servicio `backend` con hostname interno `db`, dependencia `service_healthy`, CSV montado en solo lectura y healthcheck Node contra `http://127.0.0.1:3000/health`. Se añadió `backend/Dockerfile` para `npm ci`, generación Prisma, build y migración al iniciar; `.dockerignore` reduce el contexto. README documenta Docker completo y backend local. Verificado con `docker compose config`, `git diff --check` y `docker compose build backend`, todos exitosos. El daemon no tiene plugin Buildx y usó el builder clásico; `npm ci` informó vulnerabilidades altas en dependencias del lockfile, pero no bloqueó generación ni compilación y no se ejecutó una actualización forzada.
+
+## 13. Integración del frontend Next.js
+
+**Problema detectado:** `frontend/` existía vacío y no había aplicación que consumiera el contrato del backend. La plantilla generada ignoraba inicialmente todos los archivos `.env*`, lo que habría excluido también la plantilla pública requerida.
+
+**Causa raíz:** El scaffold Next.js aún no se había creado; su `.gitignore` usa la regla amplia `.env*`.
+
+**Decisión/Corrección aplicada:** Se generó Next App Router con TypeScript/Tailwind, se configuró el servidor de desarrollo en `3001` y se añadió `!.env.example` para versionar solo la plantilla sin secretos. Se implementaron cliente API centralizado con secreto/header y token dual, decodificación local del JWT, login, catálogo, selector dependiente, CRUD y confirmación de borrado. La verificación previa confirmó las rutas/campos del backend y `origin: true` en CORS; no hubo discrepancia contractual. `npm --prefix frontend run build` pasó. La variable `NEXT_PUBLIC_JWT_SECRET` es visible en el bundle/cliente, desviación insegura aceptada explícitamente por el contrato de la prueba; `.env.local` está ignorado y contiene un placeholder que debe reemplazarse por el valor local compartido antes de probar login.
+
+## 14. ESLint React en efectos del frontend
+
+**Problema detectado:** La primera ejecución de `npm --prefix frontend run lint` reportó `react-hooks/set-state-in-effect` en la protección de sesión, carga de detalle y selector dependiente. Tras corregir esos casos, detectó también una llamada indirecta al loader que actualizaba estado de forma síncrona.
+
+**Causa raíz:** El scaffold aplica una regla estricta que prohíbe actualizaciones síncronas de estado dentro de efectos y funciones invocadas directamente desde ellos.
+
+**Decisión/Corrección aplicada:** La sesión ahora usa `useSyncExternalStore` sobre `localStorage`; el usuario se deriva del payload. El detalle empieza en estado de carga y se reinicia por `key`; el estado de subcategorías cargadas se deriva del código elegido y los resets ocurren en el evento de cambio. La carga inicial realiza cambios de estado solo en handlers de promesa cancelables. Verificado con `npm --prefix frontend run lint` y `npm --prefix frontend run build`, ambos exitosos.
+
+## 15. Redirección de la ruta raíz Next.js
+
+**Problema detectado:** Al pedir `/`, Next dev respondió `307` por `redirect('/products')` pero registró `Could not validate instant` con causa `NEXT_REDIRECT` durante el prerender de la ruta raíz.
+
+**Causa raíz:** La excepción de control de flujo `redirect()` entró en conflicto con la validación de prerender/Cache Components habilitada por el scaffold Next.js 16.
+
+**Decisión/Corrección aplicada:** Se reemplazó el redirect de servidor por `router.replace('/products')` en `frontend/app/page.tsx`. Se verificó con `npm --prefix frontend run lint` y `npm --prefix frontend run build`, ambos exitosos; el build Next.js 16 prerenderizó `/` como contenido estático sin registrar `NEXT_REDIRECT`.
 
 ## Regla operativa continua
 

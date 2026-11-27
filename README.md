@@ -70,6 +70,33 @@ npm --prefix backend test -- --runInBand
 npm --prefix backend run build
 ```
 
+## Ejecutar el frontend
+
+Configura las variables locales (el secreto debe coincidir con `NEXT_PUBLIC_JWT_SECRET` del entorno compartido):
+
+```bash
+cp -n frontend/.env.example frontend/.env.local
+```
+
+Edita `frontend/.env.local` y reemplaza el valor de `NEXT_PUBLIC_JWT_SECRET` por el secreto compartido. Luego inicia Next.js en el puerto `3001`:
+
+```bash
+npm ci --prefix frontend
+npm --prefix frontend run dev
+```
+
+Abre http://localhost:3001. El login almacena el token en `localStorage`; el frontend envía el secreto en `X-Jwt-Secret` desde el navegador, conforme al contrato de la prueba.
+
+### Checklist manual del frontend
+
+- Probar login con usuario inexistente y contraseña incorrecta; ambos deben mostrar el mensaje `401` devuelto por la API.
+- Iniciar como `manager`; comprobar que se muestra el listado y el detalle, pero no los botones Crear, Editar ni Eliminar.
+- Iniciar como `admin`; intentar un UPC existente y verificar que se avisa sin enviar una petición. La API también debe rechazar duplicados.
+- Cambiar la categoría y comprobar que la subcategoría se limpia, se deshabilita sin categoría y solo muestra opciones de esa categoría.
+- Crear un producto y comprobar `dateAdded`, `addedBy`, `updatedDate` y `modifiedBy`; editarlo y verificar que se conservan los dos campos de alta y cambian los de modificación.
+- Eliminar un producto y comprobar que Cancelar no lo borra y que la confirmación sí ejecuta el borrado.
+- Provocar un error API (por ejemplo, un `403` con una sesión manager en una mutación desde DevTools) y verificar status, mensaje y cuerpo técnico completo.
+
 ## Variables de entorno
 
 Crear `.env` a partir de `.env.example`. La configuración de PostgreSQL predeterminada es `postgresql://prueba:prueba123@localhost:5432/productos_upc`. Dentro de Docker Compose, el backend usa el hostname interno `db` en vez de `localhost`.
@@ -93,3 +120,7 @@ Para borrar también los datos persistidos de PostgreSQL:
 ```bash
 docker compose down -v
 ```
+
+## Auditoría de decisiones sobre IA
+
+Las decisiones verificables sobre propuestas de la IA, cambios aplicados y alternativas descartadas se documentan en [`ia/decisiones-ia.md`](ia/decisiones-ia.md), junto con sus referencias a la bitácora técnica y al historial Git.
