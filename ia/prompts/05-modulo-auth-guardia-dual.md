@@ -1,19 +1,32 @@
-Ajuste puntual y registro en bitácora:
+# Prompt 05 — Módulo Auth y Guardia Dual
 
-Confirma que backend/prisma/seed.ts consolida los 3 grupos de UPC duplicados (incluida la colisión por padding 10433218194 → 010433218194) bajo Last-Write-Wins, dejando los conteos reales del CSV: 117 productos únicos, 7 categorías (incluyendo "" y lac), 21 subcategorías compuestas y 2 usuarios, manteniendo el detalle de saneamiento y consolidación en warnings.
+## Objetivo
 
-Crea o actualiza ia/bitacora-errores.md documentando en formato técnico (Problema detectado → Causa raíz → Decisión/Corrección aplicada) los incidentes reales que tuvimos hasta ahora:
+Implementar autenticación y autorización en `backend/` sobre NestJS y Prisma existentes. No implementar aquí los módulos Products ni Categories.
 
-Instalación accidental de dependencias en la raíz en lugar de backend/.
+## Contrato de login
 
-Fecha en formato legado (15/03/2026 10:00) detectada en data/productos.csv y normalizada a UTC ISO 8601.
+- `GET /auth/login?username=<username>&password=<password>`.
+- El cliente debe incluir `X-Jwt-Secret`, también en el login.
+- Consultar `User` por `username`. Responder `401` con un mensaje diferente cuando el usuario no existe y cuando la contraseña no coincide.
+- Las contraseñas iniciales están almacenadas en texto plano por el requerimiento del Product Owner.
+- Responder `{ "accessToken": "..." }` con JWT firmado con `HS256`, usando el valor de `X-Jwt-Secret` de esa petición.
+- Incluir `sub`, `username` y `role` en el payload. No establecer expiración ni incluir `exp`.
 
-Colisión de UPC por padding de 11 a 12 dígitos (10433218194 vs. fila 24) que detuvo la transacción inicial del seed hasta aprobar la regla Last-Write-Wins.
+## Guardia dual y roles
 
-Discrepancia en conteos de catálogo: data/productos.csv contiene valores vacíos (""), minúsculas (lac, lac-yog) y pares cruzados (BEB + LAC-LEC), generando 7 categorías y 21 subcategorías compuestas reales en lugar de 8 y 20.
+- El login es público, pero el header `X-Jwt-Secret` sigue siendo obligatorio.
+- En `GET`, leer el token exclusivamente de `Authorization: Bearer <token>`.
+- En mutaciones (`POST /products`, `PUT`/`PATCH /products/:id` y `POST /products/:id/delete`), leer el token de `body.token`. Si luego se exponen rutas `DELETE`, también deben usar el body.
+- Verificar cada token con el secreto recibido en el mismo request y limitar los algoritmos aceptados a `HS256`.
+- `admin` puede leer y escribir. `manager` solo puede ejecutar `GET`; rechazar sus mutaciones con `403`.
+- Rechazar headers, tokens o roles inválidos con `401`.
+- Habilitar CORS para los headers `Authorization` y `X-Jwt-Secret`.
 
-Conflicto de resolución ESM en Jest con NestJS 12 (pendiente de resolver al implementar pruebas).
+## Integración y verificación
 
-Regla continua: A partir de ahora, cada vez que encontremos un error de compilación, validación, pruebas o integración en el backend o frontend, anótalo en ia/bitacora-errores.md junto con la solución aplicada antes de dar por cerrada la tarea.
-
-No generes todavía los módulos de Auth ni Products; primero ejecutemos y verifiquemos la segunda corrida de npm run seed para confirmar idempotencia.
+- Registrar la guardia como `APP_GUARD` para proteger rutas por defecto y permitir acceso público mediante metadatos explícitos.
+- Mantener Prisma `^6.19.0` y trabajar dentro de `backend/`.
+- La aplicación debe cargar el `.env` compartido en la raíz para conectar Prisma cuando se ejecute `npm run start:dev` desde `backend/`.
+- Verificar compilación, login válido, los dos motivos de `401`, JWT sin `exp`, rechazo de secreto incorrecto, lectura por ambos roles y `403` a manager en una mutación.
+- Registrar en `ia/bitacora-errores.md` cada error de compilación, tipos, pruebas, dependencias o integración encontrado durante la tarea, junto con causa y corrección.

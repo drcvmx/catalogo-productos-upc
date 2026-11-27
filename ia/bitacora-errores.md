@@ -40,6 +40,22 @@
 
 **Decisión/Corrección aplicada:** Pendiente. No se alteró la configuración de pruebas durante la implementación de Prisma/importador. Resolver al añadir las pruebas de los módulos del backend, configurando Jest/ts-jest para ESM o adoptando una estrategia de ejecución compatible, y registrar aquí el resultado.
 
+## 6. Arranque de Auth con `npm run start:dev`
+
+**Problema detectado:** El primer intento desde la raíz terminó con `ENOENT` porque no hay `package.json` en el monorepo. Al iniciar desde el paquete backend, Nest compiló, pero Prisma falló con `P1012` al no encontrar `DATABASE_URL` durante `PrismaService.onModuleInit`.
+
+**Causa raíz:** El script `start:dev` pertenece a `backend/package.json`, mientras que el terminal estaba en la raíz; además, Nest no cargaba el `.env` compartido en la raíz aunque la configuración de Prisma CLI sí lo hacía.
+
+**Decisión/Corrección aplicada:** Ejecutar el script mediante `npm --prefix=/home/drcv/Documentos/prueba/paquete_candidato/backend run start:dev` evita depender del directorio actual. `backend/src/main.ts` carga el `.env` raíz con `dotenv` desde el directorio del paquete antes del bootstrap. Verificado con `npm run build`, `npx tsc --noEmit --pretty false` y el watch de Nest: `Found 0 errors` y `Nest application successfully started`.
+
+## 7. Configuración de los probes de autenticación
+
+**Problema detectado:** Los primeros probes no pudieron completar las llamadas HTTP: el script buscó `NEXT_PUBLIC_JWT_SECRET` en `backend/.env`, que no existe, y una prueba de `manager GET` colocó el JWT en el body en vez de `Authorization: Bearer`.
+
+**Causa raíz:** El harness usó una ruta de entorno relativa al paquete incorrecta y no respetó la ubicación del token por método definida en el contrato.
+
+**Decisión/Corrección aplicada:** Cargar `../.env` desde los probes ejecutados en `backend/` y enviar Bearer en GET. Las verificaciones posteriores dieron login `200` para ambos roles, `401` diferenciado para usuario inexistente y contraseña incorrecta, JWT sin `exp`, GET `200` para admin/manager y rechazo `401` al usar otro secreto. La guardia probada directamente dio `403 ForbiddenException` a `manager POST`.
+
 ## Regla operativa continua
 
 Cada error nuevo de compilación, validación, pruebas o integración en backend o frontend se registra aquí antes de cerrar la tarea. Cada entrada debe indicar **Problema detectado → Causa raíz → Decisión/Corrección aplicada**, distinguir correcciones aplicadas de pendientes y anotar el comando/check que confirmó el resultado.
