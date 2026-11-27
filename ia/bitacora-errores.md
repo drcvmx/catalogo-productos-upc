@@ -88,6 +88,14 @@
 
 **Decisión/Corrección aplicada:** Ejecutar scripts con `npm --prefix=/home/drcv/Documentos/prueba/paquete_candidato/backend ...` y leer `.env` con su ruta absoluta en probes externos. Las validaciones finales pasaron: build, 10/10 tests, health `200`, listado de categorías/productos `200`, lectura de categoría vacía, rechazo manager `403` y CRUD admin create/detail/patch/delete `201/200/200/201`.
 
+## 12. Docker Compose y build del backend
+
+**Problema detectado:** El Compose original solo tenía un healthcheck PostgreSQL (`pg_isready`) y no contenía un servicio backend al que aplicar el check HTTP de HU-E2. Además, el repositorio no tenía Dockerfile para el backend.
+
+**Causa raíz:** La configuración Docker se había limitado a la base de datos; la API se ejecutaba manualmente en el host, por lo que un check a `/health` no podía asociarse coherentemente a ningún contenedor.
+
+**Decisión/Corrección aplicada:** Se conservó `pg_isready` para el servicio `db`, se añadió el servicio `backend` con hostname interno `db`, dependencia `service_healthy`, CSV montado en solo lectura y healthcheck Node contra `http://127.0.0.1:3000/health`. Se añadió `backend/Dockerfile` para `npm ci`, generación Prisma, build y migración al iniciar; `.dockerignore` reduce el contexto. README documenta Docker completo y backend local. Verificado con `docker compose config`, `git diff --check` y `docker compose build backend`, todos exitosos. El daemon no tiene plugin Buildx y usó el builder clásico; `npm ci` informó vulnerabilidades altas en dependencias del lockfile, pero no bloqueó generación ni compilación y no se ejecutó una actualización forzada.
+
 ## Regla operativa continua
 
 Cada error nuevo de compilación, validación, pruebas o integración en backend o frontend se registra aquí antes de cerrar la tarea. Cada entrada debe indicar **Problema detectado → Causa raíz → Decisión/Corrección aplicada**, distinguir correcciones aplicadas de pendientes y anotar el comando/check que confirmó el resultado.

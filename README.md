@@ -1,46 +1,95 @@
-# Prueba Técnica – Catálogo de Productos UPC
+# Catálogo de Productos UPC
 
-Las instrucciones completas están en **`PruebaTecnica_Productos_UPC.pdf`**. Este README solo explica cómo levantar la base de datos.
+La prueba técnica completa, historias de usuario y criterios de evaluación están en `PruebaTecnica_Productos_UPC.pdf`.
 
-## Contenido del paquete
+## Requisitos
 
-| Archivo | Descripción |
-|---|---|
-| `PruebaTecnica_Productos_UPC.pdf` | Instrucciones, historias de usuario y criterios de evaluación |
-| `data/productos.csv` | Datos para la carga inicial |
-| `docker-compose.yml` | PostgreSQL 16 listo para usar |
-| `.env.example` | Variables de entorno de referencia |
+- Docker Engine con el plugin Docker Compose.
+- Node.js 22 o superior y npm 10 o superior para ejecutar el backend fuera de Docker.
 
-## Levantar PostgreSQL
+## Ejecutar todo con Docker
+
+Desde la raíz del repositorio:
 
 ```bash
-cp .env.example .env
-docker compose up -d
-docker compose ps          # el servicio "db" debe aparecer como (healthy)
+cp -n .env.example .env
+docker compose up -d --build
+docker compose ps
 ```
 
-Probar la conexión:
+Compose inicia PostgreSQL en `localhost:5432` y el backend en `http://localhost:3000`. El backend espera a que PostgreSQL esté saludable, aplica las migraciones Prisma pendientes al arrancar y expone `/health`; Compose marca el servicio como saludable cuando esa ruta confirma la conexión a la base.
+
+Comprobar el backend y PostgreSQL:
 
 ```bash
-docker exec -it prueba-upc-db psql -U prueba -d productos_upc -c "select 1"
+curl http://localhost:3000/health
+docker compose exec db pg_isready -U prueba -d productos_upc
 ```
 
-Cadena de conexión: `postgresql://prueba:prueba123@localhost:5432/productos_upc`
+Respuesta esperada de la API:
 
-Dentro del contenedor, el CSV está disponible en `/data/productos.csv` (solo lectura).
+```json
+{"status":"ok","database":"connected"}
+```
 
-### Opcional: Adminer (cliente web)
+El CSV se monta en el contenedor del backend como `/data/productos.csv` en solo lectura.
+
+## Ejecutar el backend localmente
+
+Este modo es útil para desarrollo con `start:dev`. Levanta solo PostgreSQL en Docker:
 
 ```bash
-docker compose --profile tools up -d
+cp -n .env.example .env
+docker compose up -d db
+npm ci --prefix backend
+npm --prefix backend run prisma:generate
+npm exec --prefix backend -- prisma migrate deploy
+npm --prefix backend run start:dev
 ```
 
-Abre http://localhost:8080. Usa el sistema PostgreSQL, el servidor `db`, el usuario `prueba`, la contraseña `prueba123` y la base `productos_upc`.
+La API queda en `http://localhost:3000`. El `.env` de la raíz contiene `DATABASE_URL` para conectar el proceso local a `localhost:5432`.
 
-### Reiniciar desde cero
+## Carga inicial
+
+La carga es idempotente y devuelve un resumen con conteos, saneamientos y UPC consolidados. Ejecuta una de estas opciones desde la raíz:
 
 ```bash
-docker compose down -v     # elimina el contenedor y los datos
+npm --prefix backend run seed
 ```
 
-> Puedes copiar este `docker-compose.yml` a tu repositorio y extenderlo.
+O bien, con la API disponible:
+
+```bash
+curl -X POST http://localhost:3000/load
+```
+
+## Pruebas
+
+```bash
+npm --prefix backend test -- --runInBand
+npm --prefix backend run build
+```
+
+## Variables de entorno
+
+Crear `.env` a partir de `.env.example`. La configuración de PostgreSQL predeterminada es `postgresql://prueba:prueba123@localhost:5432/productos_upc`. Dentro de Docker Compose, el backend usa el hostname interno `db` en vez de `localhost`.
+
+## Adminer opcional
+
+```bash
+docker compose --profile tools up -d adminer
+```
+
+Abre http://localhost:8080 y conéctate usando PostgreSQL, servidor `db`, usuario `prueba`, contraseña `prueba123` y base `productos_upc`.
+
+## Detener servicios
+
+```bash
+docker compose down
+```
+
+Para borrar también los datos persistidos de PostgreSQL:
+
+```bash
+docker compose down -v
+```
