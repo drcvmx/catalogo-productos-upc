@@ -101,6 +101,13 @@ Abre http://localhost:3001. El login almacena el token en `localStorage`; el fro
 
 Crear `.env` a partir de `.env.example`. La configuración de PostgreSQL predeterminada es `postgresql://prueba:prueba123@localhost:5432/productos_upc`. Dentro de Docker Compose, el backend usa el hostname interno `db` en vez de `localhost`.
 
+## Credenciales de prueba
+
+- **Administrador (`admin`, lectura y CRUD):** `admin@prueba.local` / `Admin123!`
+- **Manager (`manager`, solo lectura; oculta las acciones de escritura y recibe `403` en mutaciones):** `manager@prueba.local` / `Manager123!`
+
+Los puertos predeterminados son PostgreSQL `5432`, backend `3000` y frontend `3001`. Los valores coinciden con `.env.example`, `docker-compose.yml` y el script `npm run dev` de `frontend/package.json`.
+
 ## Adminer opcional
 
 ```bash
