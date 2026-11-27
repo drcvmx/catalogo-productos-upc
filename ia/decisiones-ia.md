@@ -27,6 +27,7 @@ Este documento distingue qué propuestas se conservaron, cuáles requirieron aju
 | 14 | Usar `setState` dentro de efectos | **Modificado** | ESLint rechazó las actualizaciones síncronas. La sesión usa `useSyncExternalStore`; los cambios derivados se resolvieron con estado derivado y eventos. | Bitácora #14; commit `2de31e2` |
 | 15 | Redirigir `/` mediante `redirect('/products')` | **Modificado** | `NEXT_REDIRECT` entraba en conflicto con el prerender. Se sustituyó por `router.replace('/products')` en un componente cliente y se confirmó con lint/build. | Bitácora #15; `frontend/app/page.tsx`; commit `2de31e2` |
 | 16 | Exponer `NEXT_PUBLIC_JWT_SECRET` al navegador | **Aceptado** | El contrato lo exige expresamente. Se conserva como desviación aceptada y el valor real se mantiene fuera del repositorio. | Bitácora #13; `frontend/.env.example`; `ia/prompts/07-Frontend-en-Next.js.md` |
+| 17 | Mostrar el formulario de producto en el flujo de página antes del listado | **Modificado** | Editar desde una fila inferior obligaba a desplazarse al inicio. El formulario ahora es un diálogo flotante con scroll interno, para conservar la posición del catálogo. | Bitácora #16; `frontend/components/ProductForm.tsx`; `frontend/app/products/page.tsx` |
 
 ## Prompts 01 a 05
 

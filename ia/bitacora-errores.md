@@ -120,6 +120,14 @@
 
 **Decisión/Corrección aplicada:** Se reemplazó el redirect de servidor por `router.replace('/products')` en `frontend/app/page.tsx`. Se verificó con `npm --prefix frontend run lint` y `npm --prefix frontend run build`, ambos exitosos; el build Next.js 16 prerenderizó `/` como contenido estático sin registrar `NEXT_REDIRECT`.
 
+## 16. Edición de productos sin perder la posición del listado
+
+**Problema detectado:** Al editar un producto de una fila inferior, el formulario aparecía antes de la tabla y obligaba a desplazarse hacia arriba.
+
+**Causa raíz:** `ProductForm` se renderizaba dentro del flujo normal de `ProductsPage`, antes de la sección del listado.
+
+**Decisión/Corrección aplicada:** El formulario de alta y edición ahora se presenta en un diálogo flotante sobre el listado, con scroll interno para pantallas pequeñas. Se puede cerrar con Escape o clic en el fondo, excepto mientras se guarda. La lista permanece en su posición. Verificado con `npm --prefix frontend run lint` y `npm --prefix frontend run build`, ambos exitosos.
+
 ## Regla operativa continua
 
 Cada error nuevo de compilación, validación, pruebas o integración en backend o frontend se registra aquí antes de cerrar la tarea. Cada entrada debe indicar **Problema detectado → Causa raíz → Decisión/Corrección aplicada**, distinguir correcciones aplicadas de pendientes y anotar el comando/check que confirmó el resultado.

@@ -72,8 +72,7 @@ export default function ProductForm({
   }, [token]);
 
   const categoryCode = selectedCategory === '' ? null : actualCode(selectedCategory);
-  const loadingSubCategories =
-    categoryCode !== null && loadedSubCategoryCode !== categoryCode;
+  const loadingSubCategories = categoryCode !== null && loadedSubCategoryCode !== categoryCode;
 
   useEffect(() => {
     if (categoryCode === null) return;
@@ -91,6 +90,14 @@ export default function ProductForm({
       });
     return () => controller.abort();
   }, [categoryCode, token]);
+
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !pending) onCancel();
+    }
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onCancel, pending]);
 
   function handleCategoryChange(value: string) {
     setSelectedCategory(value);
@@ -118,10 +125,7 @@ export default function ProductForm({
       return;
     }
 
-    const duplicate = products.find(
-      (product) =>
-        product.upcCode === upcCode && product.id !== initialProduct?.id,
-    );
+    const duplicate = products.find((product) => product.upcCode === upcCode && product.id !== initialProduct?.id);
     if (duplicate) {
       setDuplicateWarning(`El UPC ${upcCode} ya está en el catálogo. No se envió la petición.`);
       return;
@@ -145,112 +149,125 @@ export default function ProductForm({
   const selectClass = `${inputClass} disabled:cursor-not-allowed disabled:bg-slate-100`;
 
   return (
-    <section className="rounded-md border border-slate-200 bg-white p-5">
-      <h2 className="text-lg font-semibold text-slate-900">
-        {initialProduct ? 'Editar producto' : 'Nuevo producto'}
-      </h2>
-      <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="upcDescription">
-            Descripción
-          </label>
-          <input
-            className={inputClass}
-            id="upcDescription"
-            onChange={(event) => setDescription(event.target.value)}
-            value={description}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="upcCode">
-            Código UPC
-          </label>
-          <input
-            autoComplete="off"
-            className={`${inputClass} font-mono`}
-            id="upcCode"
-            inputMode="numeric"
-            maxLength={12}
-            onChange={(event) => setUpcCode(event.target.value)}
-            pattern="[0-9]{12}"
-            required
-            value={upcCode}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="categoryCode">
-            Categoría
-          </label>
-          <select
-            className={selectClass}
-            id="categoryCode"
-            onChange={(event) => handleCategoryChange(event.target.value)}
-            required
-            value={selectedCategory}
-          >
-            <option value="">{loadingCategories ? 'Cargando...' : 'Selecciona una categoría'}</option>
-            {categories.map((category, index) => (
-              <option key={`${category.categoryCode}-${index}`} value={categoryValue(category.categoryCode)}>
-                {displayCode(category.categoryCode)}
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !pending) onCancel();
+      }}
+    >
+      <section
+        aria-labelledby="product-form-title"
+        aria-modal="true"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-md border border-slate-200 bg-white p-5"
+        role="dialog"
+      >
+        <h2 className="text-lg font-semibold text-slate-900" id="product-form-title">
+          {initialProduct ? 'Editar producto' : 'Nuevo producto'}
+        </h2>
+        <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="upcDescription">
+              Descripción
+            </label>
+            <input
+              className={inputClass}
+              id="upcDescription"
+              onChange={(event) => setDescription(event.target.value)}
+              value={description}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="upcCode">
+              Código UPC
+            </label>
+            <input
+              autoComplete="off"
+              className={`${inputClass} font-mono`}
+              id="upcCode"
+              inputMode="numeric"
+              maxLength={12}
+              onChange={(event) => setUpcCode(event.target.value)}
+              pattern="[0-9]{12}"
+              required
+              value={upcCode}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="categoryCode">
+              Categoría
+            </label>
+            <select
+              className={selectClass}
+              id="categoryCode"
+              onChange={(event) => handleCategoryChange(event.target.value)}
+              required
+              value={selectedCategory}
+            >
+              <option value="">{loadingCategories ? 'Cargando...' : 'Selecciona una categoría'}</option>
+              {categories.map((category, index) => (
+                <option key={`${category.categoryCode}-${index}`} value={categoryValue(category.categoryCode)}>
+                  {displayCode(category.categoryCode)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="subCategoryCode">
+              Subcategoría
+            </label>
+            <select
+              className={selectClass}
+              disabled={!selectedCategory || loadingSubCategories}
+              id="subCategoryCode"
+              onChange={(event) => setSelectedSubCategory(event.target.value)}
+              required
+              value={selectedSubCategory}
+            >
+              <option value="">
+                {loadingSubCategories
+                  ? 'Cargando...'
+                  : selectedCategory
+                    ? 'Selecciona una subcategoría'
+                    : 'Selecciona primero una categoría'}
               </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="subCategoryCode">
-            Subcategoría
-          </label>
-          <select
-            className={selectClass}
-            disabled={!selectedCategory || loadingSubCategories}
-            id="subCategoryCode"
-            onChange={(event) => setSelectedSubCategory(event.target.value)}
-            required
-            value={selectedSubCategory}
-          >
-            <option value="">
-              {loadingSubCategories
-                ? 'Cargando...'
-                : selectedCategory
-                  ? 'Selecciona una subcategoría'
-                  : 'Selecciona primero una categoría'}
-            </option>
-            {subCategories.map((subCategory, index) => (
-              <option
-                key={`${subCategory.categoryCode}-${subCategory.subCategoryCode}-${index}`}
-                value={categoryValue(subCategory.subCategoryCode)}
-              >
-                {displayCode(subCategory.subCategoryCode)}
-              </option>
-            ))}
-          </select>
-        </div>
+              {subCategories.map((subCategory, index) => (
+                <option
+                  key={`${subCategory.categoryCode}-${subCategory.subCategoryCode}-${index}`}
+                  value={categoryValue(subCategory.subCategoryCode)}
+                >
+                  {displayCode(subCategory.subCategoryCode)}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {duplicateWarning && (
-          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700" role="alert">
-            {duplicateWarning}
-          </p>
-        )}
-        <ErrorBox error={formError ?? error} />
+          {duplicateWarning && (
+            <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700" role="alert">
+              {duplicateWarning}
+            </p>
+          )}
+          <ErrorBox error={formError ?? error} />
 
-        <div className="flex justify-end gap-3 pt-2">
-          <button
-            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-50"
-            disabled={pending}
-            onClick={onCancel}
-            type="button"
-          >
-            Cancelar
-          </button>
-          <button
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-50"
-            disabled={pending || loadingCategories || loadingSubCategories}
-            type="submit"
-          >
-            {pending ? 'Guardando...' : initialProduct ? 'Guardar cambios' : 'Crear producto'}
-          </button>
-        </div>
-      </form>
-    </section>
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-50"
+              disabled={pending}
+              onClick={onCancel}
+              type="button"
+            >
+              Cancelar
+            </button>
+            <button
+              className="rounded-md bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-50"
+              disabled={pending || loadingCategories || loadingSubCategories}
+              type="submit"
+            >
+              {pending ? 'Guardando...' : initialProduct ? 'Guardar cambios' : 'Crear producto'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
   );
 }
